@@ -1,0 +1,109 @@
+name: 发版部署
+
+# 触发方式：
+#   1. 推送 v 开头的版本标签（如 v2.0.1）
+#   2. 在 Actions 页面手动运行（workflow_dispatch）
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一时间只跑一个发布，避免多个发版交叉覆盖服务器上的软链接
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: 校验与构建
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.3
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 代码检查、单测与构建
+        run: pnpm check
+
+      - name: 安装 Playwright 浏览器
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: 端到端测试
+        run: pnpm test:e2e
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    name: 压缩前端并发布到云服务器
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 下载构建产物
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: 检查部署配置
+        env:
+          DEPLOY_TARGETS: ${{ vars.DEPLOY_TARGETS || secrets.DEPLOY_TARGETS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          missing=0
+          if [ -z "$DEPLOY_TARGETS" ]; then
+            echo "::error::缺少 DEPLOY_TARGETS。请在仓库 Settings → Secrets and variables → Actions 添加变量 DEPLOY_TARGETS（参考 README「持续发布」）"
+            missing=1
+          fi
+          if [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "::error::缺少 DEPLOY_SSH_KEY。请添加部署私钥 Secret（多台服务器共用同一把私钥）"
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: 写入部署私钥
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS || secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+            chmod 600 ~/.ssh/known_hosts
+          fi
+
+      - name: 压缩前端并发布
+        env:
+          DEPLOY_TARGETS: ${{ vars.DEPLOY_TARGETS || secrets.DEPLOY_TARGETS }}
+        run: |
+          SSH_KEY_PATH="$HOME/.ssh/deploy_key" bash scripts/deploy.sh dist

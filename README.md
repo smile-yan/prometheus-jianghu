@@ -76,12 +76,79 @@ location / {
 - **本地**：`pnpm dev` 与 `pnpm preview` 已内置回退，直接访问或刷新任意深层 URL 均可。
 - 若部署在子路径（如 `https://example.com/jianghu/`），需要同时设置 Vite 的 `base` 与 `<BrowserRouter basename>`。
 
+## 持续发布（GitHub Actions）
+
+推送 `v` 开头的版本标签（或手动触发 workflow）会自动执行流水线：先跑 `pnpm check` 与端到端测试，全部通过后把 `dist/` 压缩成 `.tar.gz`，通过**同一把 SSH 私钥**依次上传到多台云服务器并发布到各自指定目录。
+
+```bash
+git tag v2.0.1
+git push origin v2.0.1   # 自动触发「发版部署」流水线
+```
+
+也可以在仓库 **Actions → 发版部署 → Run workflow** 手动运行。
+
+### 首次配置
+
+在仓库 **Settings → Secrets and variables → Actions** 中添加：
+
+**Secrets（密钥）**
+
+| 名称 | 必填 | 说明 |
+| --- | --- | --- |
+| `DEPLOY_SSH_KEY` | 是 | 部署私钥（PEM / OpenSSH 格式均可），所有服务器共用；对应公钥需写入每台服务器目标用户的 `~/.ssh/authorized_keys` |
+
+**Variables（变量）**
+
+| 名称 | 必填 | 说明 |
+| --- | --- | --- |
+| `DEPLOY_TARGETS` | 是 | 服务器与目标目录列表，支持 JSON 或多行文本两种写法（见下） |
+| `DEPLOY_KNOWN_HOSTS` | 否 | 服务器的 `known_hosts` 内容；不填时首次连接自动接受主机指纹（`StrictHostKeyChecking=accept-new`） |
+
+`DEPLOY_TARGETS` 推荐使用 JSON（可配置在 Variables，也可以放在 Secret 中）：
+
+```json
+[
+  { "name": "aliyun-hk", "host": "1.2.3.4", "port": 22, "user": "root", "path": "/var/www/prometheus-jianghu" },
+  { "name": "tencent-sh", "host": "5.6.7.8", "port": 2222, "user": "deploy", "path": "/srv/www/jianghu" }
+]
+```
+
+也可写成多行文本，每行一条 `user@host:port:/path`（端口默认 22 可省略，`#` 开头为注释）：
+
+```text
+root@1.2.3.4:22:/var/www/prometheus-jianghu
+deploy@5.6.7.8:2222:/srv/www/jianghu
+```
+
+### 发布行为
+
+- 压缩包命名 `prometheus-jianghu-<时间戳>-<提交短 SHA>.tar.gz`，先 `scp` 到服务器 `/tmp`，再在服务器上解压、切换，发布成功后删除临时压缩包。
+- 目标服务器需具备 `bash`、`tar`、`scp`，SSH 用户对目标目录的**父目录**有写权限。
+- 首次发布若目标目录已是普通目录，会原样备份为 `.<目录名>-backup-<发布ID>`；之后把目标目录（如 `/var/www/prometheus-jianghu`）变为指向 `.<目录名>-releases/<发布ID>` 的软链接，Nginx 等静态服务器的 `root` 仍填原目标目录即可，存量站点可平滑切换。
+- 每次发布保留最近 5 个版本，旧版本自动清理；任一台服务器失败时其他服务器仍会继续发布，最终任务标红并在汇总中列出失败目标。
+
+### 本地手动发布
+
+同一脚本可在本机直接发布：
+
+```bash
+pnpm build
+DEPLOY_TARGETS='[{"host":"1.2.3.4","user":"root","path":"/var/www/prometheus-jianghu"}]' \
+SSH_KEY_PATH=~/.ssh/id_ed25519 \
+scripts/deploy.sh dist
+
+# 只校验配置并打包，不连接服务器
+DRY_RUN=1 DEPLOY_TARGETS='...' scripts/deploy.sh dist
+```
+
 ## 目录结构
 
 ```text
 .
 ├── index.html                  # Vite 入口
 ├── public/                     # favicon、_redirects
+├── scripts/deploy.sh           # 压缩前端并分发到多台云服务器的部署脚本
+├── .github/workflows/deploy.yml # 发版流水线：校验测试 → 构建 → 压缩 → 发布
 ├── src/
 │   ├── main.tsx                # 挂载 React、BrowserRouter、ErrorBoundary、全局样式
 │   ├── App.tsx                 # 路由表
