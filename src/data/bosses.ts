@@ -1,0 +1,172 @@
+import type { Boss } from '@/domain/types'
+import { fq, q } from './helpers'
+
+/** 论剑台守关人，按卷 id 索引。 */
+export const bosses: Record<string, Boss> = {
+  '1': {
+    id: '1',
+    vol: 1,
+    name: '心魔 · 四象乱',
+    hp: 4,
+    playerHp: 3,
+    lines: {
+      intro: '后生，连四件兵器都分不清，也敢闯藏经阁？',
+      hit: ['唔……有点门道。', '这一招，倒像是练过的。', '别得意，再来！', '咳，竟被你拆中要害……'],
+      miss: ['哈哈，露怯了！', '回去把残页再抄十遍！', '破绽百出，还敢论剑？'],
+      defeat: '心魔散了……你且去吧。',
+    },
+    questions: [
+      q(
+        'b1-q1',
+        'single',
+        '某 job 每 15 秒被巡山一次，这个「每 15 秒」由哪个配置决定？',
+        ['scrape_interval', 'evaluation_interval', 'scrape_timeout', 'retention.time'],
+        0,
+        'scrape_interval 决定抓取间隔（默认 1m）；evaluation_interval 是告警规则的评估间隔；scrape_timeout 是单次抓取超时。',
+      ),
+      q(
+        'b1-q2',
+        'single',
+        '「此刻排队中的订单数，随时增减」——该用哪件兵器？',
+        ['Gauge', 'Counter', 'Histogram', 'Summary'],
+        0,
+        '可升可降的即时值归 Gauge。Counter 只增不减，记不了会减少的量。',
+      ),
+      q(
+        'b1-q3',
+        'single',
+        '要拿到「最近 5 分钟、每秒成功请求数」，哪句 PromQL 最合适？',
+        [
+          'rate(http_requests_total{code="200"}[5m])',
+          'http_requests_total{code="200"}',
+          'increase(http_requests_total{code="200"}[5m])',
+          'sum(http_requests_total{code="200"})',
+        ],
+        0,
+        'rate() 算出的是每秒平均增速；increase() 算的是 5 分钟内的增量总和；裸指标是累计值，不是速率。',
+      ),
+      q(
+        'b1-q4',
+        'multi',
+        '哪些标签写法会埋下「基数爆炸」的雷？',
+        ['path="/user/12345"', 'user_id="8848"', 'method="GET"', 'trace_id="9f2c1a..."'],
+        [0, 1, 3],
+        '带具体用户编号的路径、用户 ID、trace ID 都几乎每个请求都不同，会制造海量序列；method 取值有限，是合适的标签。',
+      ),
+      q(
+        'b1-q5',
+        'single',
+        'Histogram 在抓取到的文本里，默认会多出哪三个指标族？',
+        [
+          '_bucket、_sum、_count',
+          '_min、_max、_avg',
+          '_quantile、_bucket、_total',
+          '_total、_count、_avg',
+        ],
+        0,
+        '_bucket 记录每个桶的累计计数，_sum 是观测值总和，_count 是观测次数；分位数用 histogram_quantile() 现算。',
+      ),
+      q(
+        'b1-q6',
+        'single',
+        '看到一行 `# TYPE node_load1 gauge`，你知道了什么？',
+        [
+          'node_load1 是仪表盘型指标，可升可降',
+          'node_load1 只会增加',
+          'node_load1 是一个直方图',
+          'node_load1 的标签叫 gauge',
+        ],
+        0,
+        'TYPE 声明了指标类型。node_load1 是典型 Gauge；若写成 counter 却会下降，rate() 就会算出离谱的结果。',
+      ),
+    ],
+  },
+
+  '2': {
+    id: '2',
+    vol: 2,
+    name: '黑风寨主 · 断抓手',
+    hp: 4,
+    playerHp: 3,
+    lines: {
+      intro: '听说你学会了易容术？在我断抓手面前，照样现形！',
+      hit: ['名帖写对了……算你狠。', '这也能被你拆穿？', '哼，样本筛得倒干净。', '呜……竟还有这一手。'],
+      miss: ['哈哈，抓错人了吧！', '连抓没抓到都分不清？', '名帖都写成这样，还敢巡山？'],
+      defeat: '撤……撤了！这山头归你了。',
+    },
+    questions: [
+      q(
+        'b2-q1',
+        'single',
+        'Targets 页面里某个目标的 up 变成 0，通常意味着什么？',
+        [
+          '最近一次抓取失败或超时',
+          '该目标的所有指标值都等于 0',
+          '该目标被 relabel 丢掉了',
+          'scrape_interval 被配成了 0',
+        ],
+        0,
+        'up 是 Prometheus 给每个目标自动生成的健康指标：抓到就是 1，抓取失败或超时就记 0，页面同步标红。',
+      ),
+      q(
+        'b2-q2',
+        'single',
+        '想给某个 job 抓到的所有样本统一加上 env="prod"，最直接的做法是？',
+        [
+          '在该目标的 static_configs 里写 labels: {env: prod}',
+          '修改 Exporter 源码',
+          '在 PromQL 里拼上 env',
+          '在 Alertmanager 里加标签',
+        ],
+        0,
+        'static_configs 的 labels 会附加到该目标的所有样本上；也可以用 relabel_configs 配合 target_label 实现。',
+      ),
+      fq(
+        'b2-q3',
+        '单次抓取最多等待多久，由配置项 ____ 控制。',
+        ['scrape_timeout'],
+        'scrape_timeout 默认 10s，且必须不大于 scrape_interval，否则配置非法。',
+        'snake_case',
+      ),
+      q(
+        'b2-q4',
+        'multi',
+        '关于 relabel 的 action，哪些说法对？',
+        [
+          'drop 丢掉匹配到的目标或样本',
+          'keep 只保留匹配到的',
+          'hashmod 取模分片，常用于横向分片抓取',
+          'replace 只能改写已有标签，不能新增标签',
+        ],
+        [0, 1, 2],
+        'replace 配合 target_label 可以新增一个原本不存在的标签——这也是给目标统一加标签的常用手法。',
+      ),
+      q(
+        'b2-q5',
+        'single',
+        '关于服务发现（service discovery），哪句对？',
+        [
+          'Prometheus 能从 K8s、Consul、文件等自动发现目标',
+          '只能手写 static_configs',
+          '服务发现与 relabel 无关',
+          '它只对 Exporter 生效',
+        ],
+        0,
+        '服务发现负责「有哪些目标」，relabel 负责「抓谁、怎么标」，两者常配合使用，也是 Prometheus 在大规模环境里的立身之本。',
+      ),
+      q(
+        'b2-q6',
+        'single',
+        '想把 instance 从 10.0.0.5:9100 改写成 node-01，该在哪动手？',
+        [
+          'relabel_configs，配合 source_labels: [__address__]',
+          'metric_relabel_configs 改样本数值',
+          'PromQL 里用 label_replace 重写',
+          'Alertmanager 里改告警标签',
+        ],
+        0,
+        'instance 是抓取时由目标地址派生出来的标签，抓取前在 relabel_configs 里改写最直接；label_replace 只能在查询时临时改名，不改存储。',
+      ),
+    ],
+  },
+}

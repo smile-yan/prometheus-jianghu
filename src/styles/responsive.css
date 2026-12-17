@@ -1,0 +1,49 @@
+/* ---------- 响应式 ---------- */
+@media (max-width: 980px) {
+  .hero { grid-template-columns: 1fr; gap: 30px; padding-top: 6px; }
+  .hero-card { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 26px; }
+  .hero-stats { max-width: 280px; }
+  .chapter-layout { grid-template-columns: 1fr; }
+  .duel-panel { position: static; }
+  .codex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .app { padding: 90px 16px 64px; }
+  .topbar { padding: 8px 14px; gap: 10px; }
+  .brand-en { display: none; }
+  .tp-realm-tag { display: none; }
+  .tp-bar { width: 76px; }
+  .volumes { grid-template-columns: 1fr; }
+  .boss-head { flex-direction: column; align-items: stretch; }
+  .hp-wrap { min-width: 0; }
+  .lives { justify-content: flex-start; }
+  .scroll-paper { padding: 34px 20px 30px; }
+  .hero-cn { font-size: 58px; }
+  .chapter-head h2 { font-size: 24px; }
+  .vol-head h2 { font-size: 28px; }
+  .row { padding: 14px; gap: 12px; }
+  .row-prog { display: none; }
+  .row-idx { width: 40px; height: 40px; font-size: 18px; }
+  .row-title { font-size: 16.5px; }
+}
+@media (max-width: 600px) {
+  .brand-text { display: none; }
+  .tp-xp { display: none; }
+  .topbar-nav .nav-codex { display: none; }
+  .codex-grid { grid-template-columns: 1fr; }
+  .hero-card { flex-direction: column; }
+  .duel-panel { padding: 16px; }
+  .q-title { font-size: 17.5px; }
+  .opt-text { font-size: 14px; }
+  .chapter-seal { width: 44px; height: 44px; font-size: 22px; }
+}
+
+/* ---------- 减少动态效果 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  html { scroll-behavior: auto; }
+}
