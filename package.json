@@ -1,7 +1,7 @@
 {
   "name": "prometheus-jianghu",
   "private": true,
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "Prometheus 江湖录：武侠风、游戏化的 Prometheus 互动教程",
   "type": "module",
   "packageManager": "pnpm@11.5.3",
